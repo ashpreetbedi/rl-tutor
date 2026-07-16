@@ -1,6 +1,10 @@
 import inspect
+import json
 import os
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from agno.learn import LearningMode
@@ -103,6 +107,50 @@ class LearnerProfileTests(unittest.TestCase):
         self.assertIn("Call list_models only when the current user request", focus)
         self.assertIn("Call save_dataset only when the current user request", focus)
         self.assertIn("Call run_finetune only when the current user request", focus)
+
+
+class PaidToolGatingTests(unittest.TestCase):
+    """The only code-enforced part of the authorization boundary: the Tinker
+    tools are wired only when TINKER_API_KEY is present at startup."""
+
+    def _wired_tinker_tools(self, tinker_api_key: str) -> dict:
+        project_root = Path(agent_module.__file__).resolve().parent.parent
+        child = (
+            "import json\n"
+            "from tutor.agent import tutor, DATASETS_PATH\n"
+            "from tutor.tinker_tools import TinkerTools\n"
+            "from tutor.wiki import wiki\n"
+            "found = [t for t in (tutor.tools or []) if isinstance(t, TinkerTools)]\n"
+            "out = {'count': len(found)}\n"
+            "if found:\n"
+            "    out['wiki_path'] = str(found[0].wiki_path)\n"
+            "    out['datasets_path'] = str(found[0].datasets_path)\n"
+            "    out['expected_wiki'] = str(wiki.backend.path)\n"
+            "    out['expected_datasets'] = str(DATASETS_PATH)\n"
+            "print(json.dumps(out))\n"
+        )
+        # An empty value stays empty: agent.py's load_dotenv() uses override=False,
+        # so a developer's real .env cannot repopulate an already-present key.
+        env = {**os.environ, "TINKER_API_KEY": tinker_api_key}
+        completed = subprocess.run(
+            [sys.executable, "-c", child],
+            cwd=project_root,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        return json.loads(completed.stdout.strip().splitlines()[-1])
+
+    def test_tinker_tools_are_wired_only_when_the_key_is_present(self) -> None:
+        without = self._wired_tinker_tools("")
+        self.assertEqual(without["count"], 0)
+
+        with_key = self._wired_tinker_tools("test-key-not-used-for-auth")
+        self.assertEqual(with_key["count"], 1)
+        self.assertEqual(with_key["wiki_path"], with_key["expected_wiki"])
+        self.assertEqual(with_key["datasets_path"], with_key["expected_datasets"])
 
 
 if __name__ == "__main__":

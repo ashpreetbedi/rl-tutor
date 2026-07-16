@@ -133,7 +133,8 @@ class WikiConfigurationTests(unittest.TestCase):
     def test_parallel_search_tools_are_exposed_to_the_main_agent(self) -> None:
         self.assertIsNot(wiki_module.wiki.web, wiki_module.parallel_web)
 
-        agent_tools = agent_module.tutor.tools or []
+        agent_tools = agent_module.tutor.tools
+        assert isinstance(agent_tools, list)
         parallel_tools = wiki_module.parallel_web.get_tools()
         self.assertEqual(len(parallel_tools), 1)
         self.assertEqual(parallel_tools[0].include_tools, ["web_search", "web_fetch"])
@@ -143,7 +144,9 @@ class WikiConfigurationTests(unittest.TestCase):
         )
 
         writer = wiki_module.wiki._ensure_write_agent()
-        writer_tools = writer.tools or []
+        writer_tools = writer.tools
+        assert isinstance(writer_tools, list)
+        assert wiki_module.wiki.web is not None
         writer_parallel_tools = wiki_module.wiki.web.get_tools()
         self.assertEqual(len(writer_parallel_tools), 1)
         self.assertEqual(

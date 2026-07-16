@@ -463,7 +463,11 @@ class TinkerTools(Toolkit):
     ) -> tuple[list[list[dict[str, str]]], str | None]:
         if not isinstance(conversations_jsonl, str) or not conversations_jsonl.strip():
             return [], "Dataset must contain at least one conversation."
-        lines = conversations_jsonl.strip().splitlines()
+        # Split on "\n" only, matching the canonical writer. str.splitlines() also
+        # breaks on U+2028/U+2029/U+0085, which json.dumps(ensure_ascii=False) emits
+        # unescaped inside content; splitlines() would then shatter a saved dataset
+        # into invalid-JSON fragments that run_finetune rejects after save accepted it.
+        lines = conversations_jsonl.strip().split("\n")
         if len(lines) > MAX_CONVERSATIONS:
             return (
                 [],

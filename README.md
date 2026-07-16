@@ -15,7 +15,7 @@
 - ask rl-tutor to plan our first fine-tune: dataset, base model, hyperparameters
 - ask rl-tutor to teach me how I would train a model to answer only in haiku
 
-Built with [Agno](https://github.com/agno-agi/agno). See blog post for more info: [RL Tutor](https://ashpreetbedi.com/rl-tutor).
+Built with [Agno](https://github.com/agno-agi/agno). More from me at [ashpreetbedi.com](https://www.ashpreetbedi.com).
 
 ## Get started
 
@@ -227,25 +227,30 @@ The Slack interface is defined in `tutor/slack.py` and wired into
    @RL Tutor what should we learn next about post-training?
    ```
 
-Note: I dont recommend exposing all of port `7777` to the public internet. Feel free to message me on [X](https://x.com/ashpreetbedi) how to get this intro production with strong auth.
+Note: I don't recommend exposing port `7777` to the public internet. Feel free to message me on [X](https://x.com/ashpreetbedi) about how to get this into production with strong auth.
 
 ## Make the wiki a real artifact
 
 The wiki is currently backed by `FileSystemBackend` (see
-`tutor/wiki.py`). To store it in Git, use the `GitBackend` instead of
-the `FileSystemBackend`. [Read more on the docs](https://docs.agno.com/context-providers/providers/wiki).
+`tutor/wiki.py`). To store it in Git, change **only** the `backend=` argument
+of the existing `_RLWikiContextProvider` in `tutor/wiki.py` to a `GitBackend`.
+Keep `_RLWikiContextProvider` (not the base `WikiContextProvider`): the subclass
+is what installs the Markdown-only, hidden-path- and root-escape-proof write
+surface this project advertises. [Read more on the docs](https://docs.agno.com/context-providers/providers/wiki).
 
 ```python
 from agno.context.wiki import GitBackend
 
-wiki = WikiContextProvider(
+wiki = _RLWikiContextProvider(
     id="wiki",
     backend=GitBackend(
         repo_url="https://github.com/you/wiki.git",
         github_token=getenv("GITHUB_TOKEN"),
     ),
-    web=ParallelMCPBackend(),
-    model=OpenAIResponses(id="gpt-5.6"),
+    web=ParallelMCPBackend(
+        api_key=_parallel_api_key(), include_tools=PARALLEL_MCP_TOOLS
+    ),
+    model=OpenAIResponses(id="gpt-5.6-terra"),
     write_instructions=WIKI_WRITE_POLICY,
 )
 ```

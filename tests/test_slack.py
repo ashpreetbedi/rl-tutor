@@ -24,6 +24,15 @@ class SlackConfigurationTests(unittest.TestCase):
         self.assertEqual(slack.get_slack_interfaces(agent), [])
         slack_class.assert_not_called()
 
+    @patch.object(slack, "Slack")
+    def test_slack_stays_disabled_with_only_one_credential(self, slack_class) -> None:
+        agent = cast(Agent, object())
+        for present in ({"SLACK_TOKEN": "token"}, {"SLACK_SIGNING_SECRET": "secret"}):
+            with self.subTest(present=tuple(present)):
+                with patch.dict(os.environ, present, clear=True):
+                    self.assertEqual(slack.get_slack_interfaces(agent), [])
+        slack_class.assert_not_called()
+
     @patch.dict(
         os.environ,
         {"SLACK_TOKEN": "token", "SLACK_SIGNING_SECRET": "secret"},

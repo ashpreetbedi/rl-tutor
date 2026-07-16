@@ -769,6 +769,70 @@ sys.stdin.readline()
             len(list((self.wiki / "training" / "experiments").glob("run-*.md"))), 16
         )
 
+    def test_unicode_line_separators_survive_the_save_reparse_roundtrip(self):
+        # json.dumps(ensure_ascii=False) writes U+2028/U+2029/U+0085 unescaped,
+        # and str.splitlines() would then split a saved conversation across those
+        # code points, making run_finetune reject a dataset save_dataset accepted.
+        for label, separator in (("ls", " "), ("ps", " "), ("nel", "")):
+            with self.subTest(separator=label):
+                payload = json.dumps(
+                    {
+                        "messages": [
+                            {"role": "user", "content": f"line1{separator}line2"},
+                            {"role": "assistant", "content": "ok"},
+                        ]
+                    }
+                )
+                result = self.tools.save_dataset(f"uni-{label}", payload)
+                self.assertIn("Saved 1 conversations", result)
+
+                on_disk = (self.datasets / f"uni-{label}.jsonl").read_text()
+                self.assertIn(separator, on_disk)  # written unescaped
+
+                conversations, error = TinkerTools._parse_conversations(on_disk)
+                self.assertIsNone(error)
+                self.assertEqual(len(conversations), 1)
+                self.assertEqual(
+                    conversations[0][0]["content"], f"line1{separator}line2"
+                )
+
+    def test_workload_exactly_at_the_caps_is_accepted(self):
+        # One-past-the-limit rejection is covered elsewhere; pin that the exact
+        # documented maximums are still accepted so a boundary flip is caught.
+        self.assertIsNone(
+            TinkerTools._dataset_size_error("x" * tinker_tools.MAX_DATASET_BYTES)
+        )
+        self.assertIn(
+            f"Saved {tinker_tools.MAX_CONVERSATIONS} conversations",
+            self.tools.save_dataset(
+                "at-cap", conversation_jsonl(tinker_tools.MAX_CONVERSATIONS)
+            ),
+        )
+
+        report, service = self.run_mocked(
+            count=tinker_tools.MAX_CONVERSATIONS, epochs=1
+        )
+        self.assertIn("- Status: completed", report)
+        self.assertIn(
+            f"- Optimizer steps planned / submitted / confirmed: "
+            f"{tinker_tools.MAX_STEPS} / {tinker_tools.MAX_STEPS} / "
+            f"{tinker_tools.MAX_STEPS}",
+            report,
+        )
+        self.assertEqual(service.training_client.forward_calls, tinker_tools.MAX_STEPS)
+
+    def test_save_dataset_removes_a_partial_file_when_persistence_fails(self):
+        with patch("tutor.tinker_tools.os.fsync", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                self.tools.save_dataset("cleanup", conversation_jsonl())
+        self.assertFalse((self.datasets / "cleanup.jsonl").exists())
+
+        # The O_EXCL name must be reusable after the failed write is cleaned up.
+        self.assertIn(
+            "Saved 1 conversations",
+            self.tools.save_dataset("cleanup", conversation_jsonl()),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
