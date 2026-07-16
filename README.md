@@ -6,7 +6,7 @@
 
 `rl-tutor` operates in two modes:
 
-1. **Study mode.** The tutor maintains a markdown wiki inspired by [Andrej Karpathy's LLM knowledge bases](https://x.com/karpathy/status/2039805659525644595). I drop a link and it fetches, digests, and saves the information; ask a question and it answers from the wiki.
+1. **Study mode.** The tutor maintains a markdown wiki inspired by [Andrej Karpathy's LLM knowledge bases](https://x.com/karpathy/status/2039805659525644595). It answers from the wiki first and can search or fetch the live web with Parallel when a question needs fresh sources. I can also drop a link and ask it to digest and save the information.
 2. **Build mode.** Set `TINKER_API_KEY` and the tutor can write training datasets, run LoRA fine-tunes on Tinker, compare tuned checkpoints against the base model, and file each experiment report back into its own wiki at `training/experiments/`. The key exposes that capability; it never starts or authorizes a run by itself.
 
 `rl-tutor` embeds itself in my coding agents (via MCP), meaning when I'm in claude code, I can say:
@@ -55,6 +55,9 @@ export OPENAI_API_KEY="sk-..."
 # Optional: exposes training tools, but never starts or authorizes a fine-tune.
 # Get a key at https://tinker.thinkingmachines.ai/keys
 export TINKER_API_KEY="..."
+# Optional: raises the authenticated rate limits for Parallel web research.
+# Search and wiki ingestion also work anonymously without it.
+export PARALLEL_API_KEY="..."
 # Optional fallback identity when a client does not send user_id.
 export RL_TUTOR_USER_ID="local-user"
 
@@ -103,9 +106,17 @@ Then put the tutor to work:
 
 > ask rl-tutor what makes Inkling different
 
+> ask rl-tutor to save the latest Tinker docs for supported optimizers
+
 > ask rl-tutor to plan our first fine-tune: dataset, base model, hyperparameters
 
 Then ask it to [teach your first training workflow](#learn-your-first-training-workflow).
+
+RL Tutor uses the wiki for durable training knowledge and Parallel's
+`web_search` and `web_fetch` tools for current or missing information. Direct web
+results are not added to the wiki automatically. Requests to add, file, save, or
+ingest knowledge go through `update_wiki`, whose writer fetches the source and
+enforces the wiki's Markdown and citation policy.
 
 ## Learn your first training workflow
 
@@ -174,12 +185,12 @@ earlier reports first and never repeats a failed configuration unchanged.
 The top-level [app.py](app.py) is the small AgentOS entry point. The
 [tutor package](tutor/) keeps each responsibility focused:
 
-- [agent.py](tutor/agent.py) defines the agent, `FOCUS` prompt, and optional
-  Tinker tool wiring.
+- [agent.py](tutor/agent.py) defines the agent, `FOCUS` prompt, direct Parallel
+  web research, and optional Tinker tool wiring.
 - [learning.py](tutor/learning.py) owns learner identity, the structured profile,
   agentic memory policy, and LearningMachine configuration.
-- [wiki.py](tutor/wiki.py) owns the `query_wiki` and `update_wiki` tools,
-  wiki write policy, and filesystem safeguards.
+- [wiki.py](tutor/wiki.py) owns the Parallel MCP setup, the `query_wiki` and
+  `update_wiki` tools, wiki write policy, and filesystem safeguards.
 - [tinker_tools.py](tutor/tinker_tools.py) provides `list_models`,
   `save_dataset`, and `run_finetune`.
 - [slack.py](tutor/slack.py) contains the optional Slack interface and its

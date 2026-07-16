@@ -25,7 +25,8 @@ print, or commit a secret.
 
 RL Tutor is an agent for learning post-training. It has two modes:
 
-- **Study:** maintain a Markdown wiki of what we learn.
+- **Study:** answer from a Markdown wiki first, use Parallel for live web
+  research when needed, and maintain durable pages for what we learn.
 - **Build-capable:** when `TINKER_API_KEY` is present at startup, the tutor can
   create datasets, run real fine-tunes, compare outputs, and file reports after
   a separate explicit execution request. The key grants capability, not consent.
@@ -37,10 +38,12 @@ are installed for later experiments that select it explicitly.
 The top-level `app.py` launches the service. The implementation lives in
 `tutor/`:
 
-- `tutor/agent.py` — the agent, Tinker tool wiring, and training focus.
+- `tutor/agent.py` — the agent, direct Parallel web tools, Tinker tool wiring,
+  and training focus.
 - `tutor/learning.py` — learner identity, profile, memory policy, and
   LearningMachine configuration.
-- `tutor/wiki.py` — wiki reading, web ingestion, and Markdown write policy.
+- `tutor/wiki.py` — Parallel MCP setup, wiki reading, governed web ingestion,
+  and Markdown write policy.
 - `tutor/tinker_tools.py` — `list_models`, `save_dataset`, and `run_finetune`.
   Every accepted training run files `training/experiments/run-N.md`; validation,
   missing-key, and lock failures can return before a run is accepted.
@@ -105,8 +108,8 @@ Ask the human to open `.env` locally and fill the keys they choose:
   experiment can run. Get one at https://tinker.thinkingmachines.ai/keys.
   Tinker is a separate paid service. Setting the key does not start or
   authorize training.
-- `PARALLEL_API_KEY` is optional. Web ingestion works without it; a key raises
-  the authenticated rate ceiling.
+- `PARALLEL_API_KEY` is optional. Direct web research and wiki ingestion work
+  without it; a key raises the authenticated rate ceiling.
 - Slack keys are optional and are not part of core setup.
 
 Check only set/missing state—never display the values:

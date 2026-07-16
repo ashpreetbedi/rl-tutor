@@ -11,6 +11,7 @@ from dotenv import dotenv_values
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 WIKI_PATH = PROJECT_ROOT / "wiki"
+PARALLEL_MCP_TOOLS = ("web_search", "web_fetch")
 
 
 def _parallel_api_key(dotenv_path: Path = PROJECT_ROOT / ".env") -> str | None:
@@ -116,10 +117,20 @@ class _RLWikiContextProvider(WikiContextProvider):
         return workspace
 
 
+# The main tutor and wiki writer have different run lifecycles. Give each its
+# own stateful MCP connection while keeping their Parallel configuration equal.
+parallel_web = ParallelMCPBackend(
+    api_key=_parallel_api_key(),
+    include_tools=PARALLEL_MCP_TOOLS,
+)
+
 wiki = _RLWikiContextProvider(
     id="wiki",
     backend=FileSystemBackend(path=WIKI_PATH),
-    web=ParallelMCPBackend(api_key=_parallel_api_key()),
+    web=ParallelMCPBackend(
+        api_key=_parallel_api_key(),
+        include_tools=PARALLEL_MCP_TOOLS,
+    ),
     model=OpenAIResponses(id="gpt-5.6-terra"),
     write_instructions=WIKI_WRITE_POLICY,
 )
