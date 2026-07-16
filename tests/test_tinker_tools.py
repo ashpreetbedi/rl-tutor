@@ -287,6 +287,35 @@ class TinkerToolsTest(unittest.TestCase):
         self.assertIn("same parallel tool-call batch", instructions)
         self.assertIn("later tool-call round", instructions)
 
+    def test_tool_instructions_require_explicit_training_intent(self):
+        instructions = self.tools.instructions
+        assert instructions is not None
+        instructions = " ".join(instructions.split())
+        self.assertIn("capability, not permission to spend", instructions)
+        self.assertIn("teach, explain, plan, or set up", instructions)
+        self.assertIn(
+            "do not call list_models, save_dataset, or run_finetune", instructions
+        )
+        self.assertIn("Authorization is request-local", instructions)
+        self.assertIn("quoted or drafted future prompts do not count", instructions)
+        self.assertIn("later, separate user request", instructions)
+        self.assertIn(
+            "Call list_models only when the current user request", instructions
+        )
+        self.assertIn("Call save_dataset only when the request", instructions)
+        self.assertIn("Call run_finetune only when the request", instructions)
+
+    def test_tool_docstrings_repeat_the_authorization_boundary(self):
+        list_docs = TinkerTools.list_models.__doc__ or ""
+        save_docs = TinkerTools.save_dataset.__doc__ or ""
+        run_docs = TinkerTools.run_finetune.__doc__ or ""
+        self.assertIn("current user request explicitly asks", list_docs)
+        self.assertIn("quoted or drafted future prompt", list_docs)
+        self.assertIn("current user request explicitly asks", save_docs)
+        self.assertIn("quoted or drafted future prompt", save_docs)
+        self.assertIn("current user request explicitly asks", run_docs)
+        self.assertIn("quoted or drafted future prompt", run_docs)
+
     def test_save_dataset_rejects_empty_and_invalid_message_schemas(self):
         invalid = [
             ("", "at least one conversation"),

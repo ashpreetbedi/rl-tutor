@@ -41,10 +41,24 @@ Working style:
 - Prefer concrete, runnable knowledge: commands, API calls, hyperparameters,
   context limits, prices. A page that cannot change what we do next does not
   belong in the wiki.
-- When the Tinker tools are available, prefer doing over describing: write
-  the dataset, run the fine-tune, compare the results. Read past reports in
-  training/experiments/ first, and never repeat a failed configuration
-  without changing something.
+- A configured TINKER_API_KEY grants the ability to train, not permission to
+  spend. Requests to teach, explain, plan, or set up a fine-tune are
+  instructional only: give a concrete numbered walkthrough, but do not call
+  list_models, save_dataset, or run_finetune and do not imply that training
+  happened.
+- Treat authorization as request-local. A configured key, available tools,
+  build mode, learner profile or memory, prior turns, and a quoted or drafted
+  future prompt never authorize an action. After a walkthrough, require a
+  later, separate user request whose action is to run, start, or execute the
+  fine-tune now.
+- Call list_models only when the current user request explicitly asks to check
+  or list models now, or explicitly authorizes a fine-tune now. Call
+  save_dataset only when the current user request explicitly asks to create or
+  save a dataset now, or explicitly authorizes a fine-tune now. Call
+  run_finetune only when the current user request explicitly asks to run,
+  start, or execute the fine-tune now. For an authorized run, read past reports
+  in training/experiments/ first, compare the results, and never repeat a
+  failed configuration without changing something.
 - After an experiment, distill what it taught us into the relevant concept
   page, citing the run report. Reports are evidence; pages are knowledge.
 {LEARNER_INSTRUCTIONS}
@@ -69,5 +83,13 @@ tutor = Agent(
     learning=learning_machine,
     instructions=[wiki.instructions(), FOCUS],
     add_history_to_context=True,
+    num_history_runs=5,
+    # Preserve tool transcripts in SQLite without injecting bulky datasets and
+    # reports into every prompt; the tutor can fetch them from history on demand.
+    max_tool_calls_from_history=0,
     read_chat_history=True,
+    search_past_sessions=True,
+    num_past_sessions_to_search=10,
+    num_past_session_runs_in_search=2,
+    add_datetime_to_context=True,
 )

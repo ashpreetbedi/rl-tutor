@@ -80,6 +80,30 @@ class LearnerProfileTests(unittest.TestCase):
         )
         self.assertTrue(agent_module.tutor.read_chat_history)
 
+    def test_history_is_bounded_and_searchable(self) -> None:
+        tutor = agent_module.tutor
+
+        self.assertTrue(tutor.add_history_to_context)
+        self.assertEqual(tutor.num_history_runs, 5)
+        self.assertEqual(tutor.max_tool_calls_from_history, 0)
+        self.assertTrue(tutor.read_chat_history)
+        self.assertTrue(tutor.search_past_sessions)
+        self.assertEqual(tutor.num_past_sessions_to_search, 10)
+        self.assertEqual(tutor.num_past_session_runs_in_search, 2)
+        self.assertTrue(tutor.add_datetime_to_context)
+
+    def test_focus_requires_explicit_training_intent(self) -> None:
+        focus = " ".join(agent_module.FOCUS.split())
+        self.assertIn("ability to train, not permission to spend", focus)
+        self.assertIn("teach, explain, plan, or set up", focus)
+        self.assertIn("do not call list_models, save_dataset, or run_finetune", focus)
+        self.assertIn("Treat authorization as request-local", focus)
+        self.assertIn("quoted or drafted future prompt never authorize", focus)
+        self.assertIn("later, separate user request", focus)
+        self.assertIn("Call list_models only when the current user request", focus)
+        self.assertIn("Call save_dataset only when the current user request", focus)
+        self.assertIn("Call run_finetune only when the current user request", focus)
+
 
 if __name__ == "__main__":
     unittest.main()

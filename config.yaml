@@ -6,4 +6,4 @@ manifest:
     quick_prompts:
       - "Add https://thinkingmachines.ai/news/introducing-inkling/ to the wiki"
       - "What is Inkling, and what makes it different?"
-      - "Plan our first fine-tune: dataset, base model, hyperparameters"
+      - "Plan our first fine-tune: dataset, base model, and hyperparameters. Do not create a dataset or run it."

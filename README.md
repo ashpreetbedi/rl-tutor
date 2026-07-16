@@ -7,13 +7,13 @@
 `rl-tutor` operates in two modes:
 
 1. **Study mode.** The tutor maintains a markdown wiki inspired by [Andrej Karpathy's LLM knowledge bases](https://x.com/karpathy/status/2039805659525644595). I drop a link and it fetches, digests, and saves the information; ask a question and it answers from the wiki.
-2. **Build mode.** Set `TINKER_API_KEY` and the tutor writes training datasets, runs LoRA fine-tunes on Tinker, compares tuned checkpoints against the base model, and files each experiment report back into its own wiki at `training/experiments/`.
+2. **Build mode.** Set `TINKER_API_KEY` and the tutor can write training datasets, run LoRA fine-tunes on Tinker, compare tuned checkpoints against the base model, and file each experiment report back into its own wiki at `training/experiments/`. The key exposes that capability; it never starts or authorizes a run by itself.
 
 `rl-tutor` embeds itself in my coding agents (via MCP), meaning when I'm in claude code, I can say:
 
 - ask rl-tutor to add https://thinkingmachines.ai/news/introducing-inkling/ to the wiki
 - ask rl-tutor to plan our first fine-tune: dataset, base model, hyperparameters
-- ask rl-tutor to teach a model to answer only in haiku
+- ask rl-tutor to teach me how I would train a model to answer only in haiku
 
 Built with [Agno](https://github.com/agno-agi/agno). See blog post for more info: [RL Tutor](https://ashpreetbedi.com/rl-tutor).
 
@@ -32,6 +32,11 @@ cd in, read AGENTS.md, and teach me how to train my first model.
 
 [AGENTS.md](AGENTS.md) contains the gist of the repo — no plugins, no skills, just a markdown file the agent reads and follows. Prefer to drive yourself? Keep reading.
 
+That setup prompt installs and verifies RL Tutor, then asks the tutor to explain
+the first training workflow in five numbered steps. It does **not** create a
+training dataset or run a fine-tune. Training requires a later, separate request
+that explicitly asks RL Tutor to run it now.
+
 ### Manually
 
 Clone the repo -> Setup env + credentials -> Run app
@@ -43,11 +48,11 @@ git clone https://github.com/ashpreetbedi/rl-tutor && cd rl-tutor
 # Setup env
 uv venv --python 3.12 .venv && source .venv/bin/activate && uv sync --locked -q
 
-cp example.env .env
+test -f .env || cp example.env .env
 # Export the following keys or set in your .env
 # Get a key at https://platform.openai.com/api-keys
 export OPENAI_API_KEY="sk-..."
-# Optional, but this is the fun part: lets the tutor run fine-tunes.
+# Optional: exposes training tools, but never starts or authorizes a fine-tune.
 # Get a key at https://tinker.thinkingmachines.ai/keys
 export TINKER_API_KEY="..."
 # Optional fallback identity when a client does not send user_id.
@@ -67,15 +72,21 @@ Your RL Tutor is live at `localhost:7777`. Access it using:
 claude mcp add --transport http rl-tutor http://localhost:7777/mcp
 ```
 
-RL Tutor uses `RL_TUTOR_USER_ID` (default: `local-user`) when a client does not
-send a `user_id`, so its learner profile and memory remain available across
-sessions. An explicit per-request identity still takes precedence.
+## Add RL Tutor to your coding agents
+
+Open another terminal, and run
+
+```bash
+uvx agno connect --url http://localhost:7777 --server-name rl-tutor
+```
+
+Then restart/open claude code (or whichever coding agent you use)
 
 > [!TIP]
-> Add it to all your coding agents (Claude Code, Codex, Cursor) in one shot:
+> To disconnect, run
 >
 > ```bash
-> agno connect --url http://localhost:7777
+> uvx agno disconnect --url http://localhost:7777
 > ```
 
 ## Try it
@@ -94,52 +105,69 @@ Then put the tutor to work:
 
 > ask rl-tutor to plan our first fine-tune: dataset, base model, hyperparameters
 
-And with `TINKER_API_KEY` set, run [your first experiment](#your-first-experiment).
+Then ask it to [teach your first training workflow](#learn-your-first-training-workflow).
 
-## Your first experiment
+## Learn your first training workflow
 
-Teach a model to answer only in haiku. A small format task makes a good first
-fine-tune because the behavioral difference is easy to inspect without pretending
-that pipeline completion proves the model learned it.
+The canonical first lesson uses a small format task: making answers haiku-shaped.
+The result is easy to inspect, while still keeping pipeline completion separate
+from the question of whether the model actually learned the behavior.
 
-Open Claude Code and run:
+Ask RL Tutor for the walkthrough:
 
+```text
+ask rl-tutor to teach me how I would train my first model with Tinker. This is a
+walkthrough only: do not call any Tinker tools or create any files. Use the
+canonical 30-example haiku experiment and give me five numbered steps covering
+the Tinker key, dataset design, saving the dataset, running the fine-tune, and
+inspecting the report. End with a separate prompt I can send later if I choose
+to run it, then stop without training anything.
 ```
-ask rl-tutor to teach a model to answer only in haiku. Create a strong 30-example
-dataset and call save_dataset by itself. Wait for a Saved confirmation. Never
-issue save_dataset and run_finetune in the same parallel tool-call batch. Only
-then train for 4 epochs on the default base model with "explain what LoRA does"
-as the eval prompt, and walk me through the report.
+
+The tutor should explain:
+
+1. Add `TINKER_API_KEY` to `.env` and restart RL Tutor so the training tools are
+   available. A configured key is capability, not permission to spend.
+2. Design 30 varied chat examples whose assistant answers demonstrate the
+   requested haiku behavior, then encode them as JSONL conversations.
+3. In a future authorized action, call `save_dataset` by itself and wait for its
+   `Saved ...` confirmation before doing anything that depends on the file.
+4. In a later tool-call round, call `run_finetune` with the default Qwen MoE,
+   4 epochs, and `explain what LoRA does` as the eval prompt. That plan needs
+   16 optimizer steps. `run_finetune` is the paid operation.
+5. Inspect the next `wiki/training/experiments/run-N.md`: compare base and tuned
+   outputs, review the loss curve and checkpoint, and judge behavior separately
+   from the report's operational status.
+
+No dataset, report, checkpoint, or fine-tune should exist as a result of this
+lesson. The walkthrough works even without a Tinker key; the tutor simply
+explains the missing prerequisite.
+
+### Run it later, explicitly
+
+If you decide to spend money after reading the walkthrough, send a new message
+whose primary action is to execute the run now:
+
+```text
+ask rl-tutor to run the first haiku fine-tune now. This is an explicit request
+to execute it. Confirm the default model is available, create and save a strong
+30-example dataset, wait for the Saved confirmation, then call run_finetune in
+a later tool-call round. Use 4 epochs on the default base model with "explain
+what LoRA does" as the eval prompt, and walk me through the report. Do not
+automatically retry a paid run.
 ```
 
-The tutor creates the dataset, waits for it to be saved, trains with LoRA,
-samples the eval prompt on both models, and files the next available lab report
-at `wiki/training/experiments/run-N.md`. The 30-example, 4-epoch run needs 16
-optimizer steps; plans above the 40-step cap are rejected rather than truncated.
+The tutor keeps parallel tool calls enabled for independent work; it only
+enforces the dependency between saving the dataset and starting training. The
+40-step cap applies per paid call, not to total spend across repeated calls, and
+checkpoints request a seven-day TTL.
 
-The first run uses the lower-cost default Qwen MoE as a practical primer.
-Inkling is the initial study subject, and its renderer dependencies are
-installed if you choose it explicitly for a later experiment.
-
-> [!NOTE]
-> `run_finetune` calls Tinker's paid API. The 40-step cap limits each call,
-> not total spend across repeated calls. Checkpoints request a seven-day TTL.
-> Leave `TINKER_API_KEY` unset for study-only use, and never automatically retry
-> an uncertain paid run.
-
-The report uses `completed` for an operationally complete pipeline; behavioral
-quality still needs a human judgment. Look for the tuned output to be materially
-more haiku-like than the base output, and call the result inconclusive if it is not.
-
-Open `wiki/` in Obsidian while it runs and watch the notebook fill in.
-
-Then check if we learned anything from this experiment.
+After an authorized run, ask:
 
 > ask rl-tutor what we learned from the latest experiment
 
-Cited answer, from its own report. Ask it to plan the next run and it reads the
-earlier reports first: the tutor never repeats a configuration without changing
-something.
+The answer cites its own report. When you plan the next run, the tutor reads
+earlier reports first and never repeats a failed configuration unchanged.
 
 ## How it works
 

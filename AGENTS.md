@@ -11,10 +11,11 @@ language so a non-developer knows what happened and what, if anything, costs
 money.
 
 During onboarding, do not modify application source. Expected local changes are
-`.venv/`, `.env`, `wiki.db`, generated datasets, wiki pages, and experiment
-reports. Preserve an existing `.env`, wiki, database, or dataset. If a required
-gate fails, diagnose it and stop at that gate instead of improvising, silently
-changing models, or repeatedly retrying a paid operation.
+`.venv/`, `.env`, `wiki.db`, and any wiki pages created by the optional seed.
+Preserve an existing `.env`, wiki, database, or dataset. The canonical setup
+flow must not create a training dataset, experiment report, or checkpoint. If a
+required gate fails, diagnose it and stop at that gate instead of improvising,
+silently changing models, or repeatedly retrying an external operation.
 
 Never ask the human to paste an API key into chat. Ask them to put secrets in
 `.env` locally, and verify only whether each value is set or missing. Never echo,
@@ -25,8 +26,9 @@ print, or commit a secret.
 RL Tutor is an agent for learning post-training. It has two modes:
 
 - **Study:** maintain a Markdown wiki of what we learn.
-- **Build:** when `TINKER_API_KEY` is present at startup, create datasets, run
-  real fine-tunes, compare base and tuned outputs, and file reports in the wiki.
+- **Build-capable:** when `TINKER_API_KEY` is present at startup, the tutor can
+  create datasets, run real fine-tunes, compare outputs, and file reports after
+  a separate explicit execution request. The key grants capability, not consent.
 
 Inkling is the initial study subject. The canonical first experiment uses the
 lower-cost default Qwen MoE as a practical primer; Inkling renderer dependencies
@@ -99,9 +101,10 @@ Ask the human to open `.env` locally and fill the keys they choose:
 
 - `OPENAI_API_KEY` is required to run the tutor. Get one at
   https://platform.openai.com/api-keys. OpenAI API use is billed separately.
-- `TINKER_API_KEY` enables real training and is required for the first
-  experiment. Get one at https://tinker.thinkingmachines.ai/keys. Tinker is a
-  separate paid service.
+- `TINKER_API_KEY` exposes real training tools and is required before a later
+  experiment can run. Get one at https://tinker.thinkingmachines.ai/keys.
+  Tinker is a separate paid service. Setting the key does not start or
+  authorize training.
 - `PARALLEL_API_KEY` is optional. Web ingestion works without it; a key raises
   the authenticated rate ceiling.
 - Slack keys are optional and are not part of core setup.
@@ -182,85 +185,91 @@ wiki paths instead.
 If a request times out or disconnects, inspect the wiki and server logs before
 trying anything again. Anonymous web ingestion can be rate-limited; explain the
 gap rather than repeatedly submitting the same request. Record any missing page,
-then continue to the Tinker preflight if all required setup gates passed. A
-web-ingestion problem does not make the local tutor or training tools unusable.
+then continue to the teach-only training walkthrough if all required setup gates
+passed. A web-ingestion problem does not make the local tutor or training tools
+unusable.
 
-## 5. Train the first model (needs TINKER_API_KEY)
+## 5. Learn the first training workflow (do not train)
 
-If `TINKER_API_KEY` is missing, skip all paid training and give the study-mode
-handoff below. Never imply that a model was trained.
+The setup request is authorization to install, start, verify, seed, and teach.
+It is not authorization to create a dataset or spend money on Tinker. A present
+`TINKER_API_KEY` means the tutor is capable of training; it does not mean the
+human approved a run.
 
-If the key was added after startup, restart `app.py` first. Before a paid run,
-send this non-training capability check through the tutor:
+During this onboarding step:
 
-```text
-Call the Tinker list_models tool now. Confirm that the returned list contains
-the default base model, Qwen/Qwen3.6-35B-A3B. Do not answer from the wiki and do
-not train anything yet.
-```
+- Do not call `list_models`, `save_dataset`, or `run_finetune`.
+- Do not create a dataset, experiment report, or checkpoint.
+- Do not send or act on the future execution prompt that the tutor drafts.
+- Keep parallel tool calls enabled; this boundary is an instruction to the
+  tutor, not a change to tool-call concurrency.
 
-This preflight does not start Tinker training, but the tutor request still uses
-the OpenAI API.
-
-If `list_models` is unavailable, the tutor probably started without the key. If
-the call fails or the default model is unavailable, stop and explain the exact
-error; do not substitute a different model.
-
-The trainer uses batches of 8. A requested plan needs
-`ceil(dataset examples / 8) * epochs` optimizer steps. Plans above 40 steps are
-rejected before Tinker training starts instead of being silently truncated. The
-canonical 30-example, 4-epoch experiment needs 16 steps.
-
-Dataset input is capped at 1 MiB and 320 conversations, and the eval prompt is
-capped at 8,000 characters. Successful and recovery checkpoints request a
-seven-day TTL.
-
-After the human has chosen build mode by supplying the Tinker key, send this as
-one tutor prompt:
+Send the following message to RL Tutor through the same runs endpoint, with the
+same `user_id` and `session_id`. Replace `<set or missing>` with the result of
+the credential check in step 2:
 
 ```text
-Teach a model to answer only in haiku. Create a strong 30-example dataset and
-call save_dataset by itself. Wait for it to return a `Saved ...` confirmation.
-Never issue save_dataset and run_finetune in the same parallel tool-call batch.
-Only after the save succeeds, call run_finetune in a later tool-call round.
-Train for 4 epochs on the default base model with "explain what LoRA does" as
-the eval prompt, then walk me through the report.
+The setup check found that TINKER_API_KEY is <set or missing>.
+
+Teach me how I would train my first model with Tinker. This is a walkthrough
+only: do not call list_models, save_dataset, or run_finetune, and do not create
+any files or imply that training happened.
+
+Use the canonical haiku experiment and give me exactly five numbered steps:
+1. Check the Tinker key, restart requirement, and future model preflight.
+2. Design a strong 30-example chat dataset and explain its JSONL shape.
+3. Explain the future save_dataset call and why it must finish first.
+4. Explain the future run_finetune call: default base model, 4 epochs,
+   "explain what LoRA does" as the eval prompt, optimizer-step count, limits,
+   and what costs money.
+5. Explain how I would inspect the report, checkpoint, loss curve, and
+   base-versus-tuned behavior without confusing completion with learning.
+
+End with a separate prompt I can send later if I choose to authorize the run.
+Drafting that prompt is not authorization. Stop after teaching me the workflow.
 ```
 
-The tutor itself carries the same sequencing instruction; parallel tool calls
-remain enabled for independent work.
+Read the tutor's response and teach it back to the human in plain language. It
+must be a concrete five-step walkthrough, not a claim that anything ran. The
+walkthrough should cover these facts:
 
-Read the run name from the returned report's `# Experiment run-N` heading, then
-verify that `wiki/training/experiments/run-N.md` exists (`run-1` only in a fresh
-wiki). Inspect that exact report. It records planned, submitted, and confirmed
-steps, the loss curve, checkpoint, and base-versus-tuned samples.
+- The trainer uses batches of 8, so a plan needs
+  `ceil(dataset examples / 8) * epochs` optimizer steps. The canonical
+  30-example, 4-epoch experiment needs 16 steps; plans above 40 are rejected.
+- Dataset input is capped at 1 MiB and 320 conversations, and the eval prompt is
+  capped at 8,000 characters.
+- During a future authorized run, `save_dataset` runs by itself. The tutor waits
+  for a `Saved ...` result, then calls `run_finetune` in a later tool-call round.
+  Parallel tool calls remain available for unrelated independent work.
+- `run_finetune` uses Tinker's paid API. Never automatically retry an uncertain,
+  partial, or failed paid run. Successful and recovery checkpoints request a
+  seven-day TTL.
+- A `completed` report means the pipeline completed, not that the model learned
+  the behavior. The human must compare base and tuned outputs separately.
 
-Interpret report status carefully:
+If the Tinker key is missing, the walkthrough still succeeds. Explain that the
+human can later add `TINKER_API_KEY` to `.env` and restart RL Tutor before asking
+it to run. Do not describe the missing key as a failed setup unless the human
+asked for training capability now.
 
-- `completed` means the training, checkpoint, and clean sampling pipeline
-  completed. It does not prove that the model learned the requested behavior.
-- `partial` means a usable checkpoint exists but training evidence or evaluation
-  is incomplete, or an interrupted run produced a recovery checkpoint.
-- `failed` means no usable checkpoint was saved.
+### Optional later execution
 
-Grade behavior separately. Compare the two outputs and decide whether the tuned
-answer is materially more haiku-like. Do not assume the base answer will be
-prose or that the tuned answer will have the requested shape. If the difference
-is unclear, call the behavioral result inconclusive.
+Do not send an execution prompt during onboarding. If the human later decides
+to spend money, require a new, separate request whose primary action is to run,
+start, or execute the fine-tune now. For example:
 
-Never automatically retry a paid run after a timeout, disconnect, `partial`, or
-`failed` result. Optimizer work may have been submitted even when fewer steps
-were confirmed. Inspect the latest report and server logs first, then ask the
-human before spending again.
+```text
+Run the first haiku fine-tune now. This is an explicit request to execute it.
+Create and save a strong 30-example dataset, wait for save_dataset to return a
+Saved confirmation, then call run_finetune in a later tool-call round. Use 4
+epochs on the default base model with "explain what LoRA does" as the eval
+prompt, and walk me through the report. Do not automatically retry a paid run.
+```
 
-Have the human read the report—the evidence and comparison are the payoff.
-
-### Study-only handoff
-
-Without `TINKER_API_KEY`, confirm that RL Tutor is live in study mode and that no
-model was trained. Explain that real training is the only missing capability.
-To resume later: add `TINKER_API_KEY` to `.env`, restart the service, run the
-`list_models` preflight, then send the canonical experiment prompt above.
+For that later request, the tutor should first use `list_models` to confirm the
+default model is available, then preserve the save-before-train sequence above.
+Supplying a key, entering build-capable mode, remembering an earlier plan, or
+quoting this example never counts as execution authorization.
 
 ## 6. Connect the current coding agent and hand over
 
@@ -280,10 +289,12 @@ and stop it cleanly with Ctrl-C, or how to restart it with `uv run python app.py
 Finish with a plain-language summary containing:
 
 - whether setup gates passed;
-- study or build mode, based on keys that were set;
+- whether Tinker training capability is available, based on the key check;
 - wiki pages actually created;
-- the actual experiment report path, if a run was accepted;
-- operational status, checkpoint TTL, and the separate behavioral verdict;
+- the five training steps RL Tutor taught;
+- an explicit statement that onboarding created no dataset, experiment report,
+  checkpoint, or fine-tune;
+- the separate prompt the human can choose to send later to authorize a run;
 - how to reach and stop/restart the tutor.
 
 This configuration is for local development and has no authentication. Never

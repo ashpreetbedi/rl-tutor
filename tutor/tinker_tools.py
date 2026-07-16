@@ -61,6 +61,20 @@ class TinkerTools(Toolkit):
             **kwargs,
             instructions=dedent("""\
                 You can run real fine-tunes on Tinker:
+                - A TINKER_API_KEY grants capability, not permission to spend.
+                  When the user asks to teach, explain, plan, or set up a
+                  fine-tune, describe the exact workflow but do not call
+                  list_models, save_dataset, or run_finetune.
+                - Authorization is request-local. Available tools, build mode,
+                  memory, prior turns, and quoted or drafted future prompts do
+                  not count. After a walkthrough, require a later, separate
+                  user request whose action is to run, start, or execute now.
+                - Call list_models only when the current user request asks to
+                  check or list models now, or authorizes a fine-tune now. Call
+                  save_dataset only when the request asks to create or save a
+                  dataset now, or authorizes a fine-tune now. Call run_finetune
+                  only when the request asks to run, start, or execute now.
+                Once execution is authorized:
                 1. list_models to see what is available to train.
                 2. Write the training data yourself, then save_dataset to
                    store it as JSONL. Dataset names are never overwritten.
@@ -82,13 +96,22 @@ class TinkerTools(Toolkit):
         return tinker.ServiceClient()
 
     def list_models(self) -> str:
-        """List the base models available for fine-tuning on Tinker."""
+        """List the base models available for fine-tuning on Tinker.
+
+        Call this only when the current user request explicitly asks to check
+        or list models now, or explicitly authorizes a fine-tune now. A key,
+        prior turn, or quoted or drafted future prompt is not authorization.
+        """
         caps = self._service_client().get_server_capabilities()
         names = [m.model_name or str(m) for m in caps.supported_models]
         return "\n".join(sorted(names))
 
     def save_dataset(self, name: str, conversations_jsonl: str) -> str:
         """Validate and save a new JSONL training dataset without overwriting.
+
+        Call this only when the current user request explicitly asks to create
+        or save a dataset now, or explicitly authorizes a fine-tune now. A key,
+        prior turn, or quoted or drafted future prompt is not authorization.
 
         Args:
             name: A safe dataset basename, optionally ending in ``.jsonl``.
@@ -142,6 +165,10 @@ class TinkerTools(Toolkit):
         epochs: int = 2,
     ) -> str:
         """Run one validated, deterministic, capped LoRA experiment.
+
+        Call this only when the current user request explicitly asks to run,
+        start, or execute the fine-tune now. A key, build mode, prior turn, or
+        quoted or drafted future prompt is not authorization.
 
         Args:
             dataset: Name of a dataset created with :meth:`save_dataset`.

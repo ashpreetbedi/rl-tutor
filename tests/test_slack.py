@@ -9,6 +9,14 @@ from tutor import slack
 
 
 class SlackConfigurationTests(unittest.TestCase):
+    def test_experiment_planning_prompt_does_not_authorize_training(self) -> None:
+        planning_prompt = next(
+            prompt
+            for prompt in slack.SLACK_PROMPTS
+            if prompt["title"] == "Plan the next experiment"
+        )
+        self.assertIn("do not run it", planning_prompt["message"])
+
     @patch.dict(os.environ, {}, clear=True)
     @patch.object(slack, "Slack")
     def test_slack_is_disabled_without_both_credentials(self, slack_class) -> None:
