@@ -84,8 +84,9 @@ tutor = Agent(
     instructions=[wiki.instructions(), FOCUS],
     add_history_to_context=True,
     num_history_runs=5,
-    # Preserve tool transcripts in SQLite without injecting bulky datasets and
-    # reports into every prompt; the tutor can fetch them from history on demand.
+    # Tool transcripts are preserved in the db but we should
+    # avoid injecting bulky datasets and reports into every prompt.
+    # The tutor can fetch them from history on demand.
     max_tool_calls_from_history=0,
     read_chat_history=True,
     search_past_sessions=True,
