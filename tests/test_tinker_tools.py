@@ -576,7 +576,7 @@ class TinkerToolsTest(unittest.TestCase):
             self.assertEqual(sample_call["prompt"], [len(eval_prompt)])
             self.assertEqual(sample_call["num_samples"], 1)
             params = sample_call["sampling_params"]
-            self.assertEqual(params.max_tokens, 300)
+            self.assertEqual(params.max_tokens, tinker_tools.SAMPLING_MAX_TOKENS)
             self.assertEqual(params.seed, 0)
             self.assertEqual(params.temperature, 0.7)
             self.assertEqual(params.stop, [99])

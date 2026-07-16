@@ -32,7 +32,10 @@ CHECKPOINT_TTL_SECONDS = CHECKPOINT_TTL_DAYS * 24 * 60 * 60
 TRAINING_SEED = 0
 SAMPLING_SEED = 0
 SAMPLING_TEMPERATURE = 0.7
-SAMPLING_MAX_TOKENS = 300
+# Thinking-mode models (e.g. Qwen3) spend hundreds of tokens inside
+# <think> before the visible answer; a small budget truncates the sample
+# before the stop token and the renderer reports it as malformed.
+SAMPLING_MAX_TOKENS = 2000
 _DATASET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
 _MESSAGE_ROLES = frozenset({"system", "user", "assistant"})
 _FINETUNE_LOCK = threading.Lock()
