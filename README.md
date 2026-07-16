@@ -19,26 +19,6 @@ Built with [Agno](https://github.com/agno-agi/agno). More from me at [ashpreetbe
 
 ## Get started
 
-### Using a coding agent
-
-Copy this prompt into your favorite coding agent. It sets up the tutor, seeds the wiki with the Tinker docs and Inkling announcement.
-
-```text
-Help me set up RL Tutor.
-
-Clone https://github.com/ashpreetbedi/rl-tutor into a folder called rl-tutor,
-cd in, read AGENTS.md, and teach me how to train my first model.
-```
-
-[AGENTS.md](AGENTS.md) contains the gist of the repo — no plugins, no skills, just a markdown file the agent reads and follows. Prefer to drive yourself? Keep reading.
-
-That setup prompt installs and verifies RL Tutor, then asks the tutor to explain
-the first training workflow in five numbered steps. It does **not** create a
-training dataset or run a fine-tune. Training requires a later, separate request
-that explicitly asks RL Tutor to run it now.
-
-### Manually
-
 Clone the repo -> Setup env + credentials -> Run app
 
 ```bash
@@ -58,8 +38,6 @@ export TINKER_API_KEY="..."
 # Optional: raises the authenticated rate limits for Parallel web research.
 # Search and wiki ingestion also work anonymously without it.
 export PARALLEL_API_KEY="..."
-# Optional fallback identity when a client does not send user_id.
-export RL_TUTOR_USER_ID="local-user"
 
 # Run RL Tutor on AgentOS
 python app.py
