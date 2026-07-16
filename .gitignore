@@ -1,0 +1,17 @@
+# Your wiki is your data — it grows locally (or move it to GitBackend)
+wiki/
+wiki.db*
+
+# Generated training datasets
+datasets/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Secrets
+.env
+
+# OS
+.DS_Store
