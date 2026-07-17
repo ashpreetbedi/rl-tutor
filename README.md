@@ -1,10 +1,8 @@
-# RL Tutor
+# RL Tutor: an agent that helps me post-train my own models
 
-**An agent that teaches me how to post-train my own models**
+RL Tutor is an agent that teaches me how to post-train my own models with the [Tinker](https://tinker-docs.thinkingmachines.ai/) API. Building datasets, running fine-tunes, recording what we learn. My end goal is to fine-tune [Inkling](https://thinkingmachines.ai/news/introducing-inkling/).
 
-`rl-tutor` is an agent that teaches me how to post-train my own models with the [Tinker](https://tinker-docs.thinkingmachines.ai/) API. Building datasets, running small fine-tunes, recording what we learn. My end goal is to fine-tune [Inkling](https://thinkingmachines.ai/news/introducing-inkling/).
-
-`rl-tutor` operates in two modes:
+RL Tutor operates in two modes:
 
 1. **Study mode.** The tutor maintains a markdown wiki inspired by [Andrej Karpathy's LLM knowledge bases](https://x.com/karpathy/status/2039805659525644595). It answers from the wiki first and can search or fetch the live web with Parallel when a question needs fresh sources. I can also drop a link and ask it to digest and save the information.
 2. **Build mode.** Set `TINKER_API_KEY` and the tutor can write training datasets, run LoRA fine-tunes on Tinker, compare tuned checkpoints against the base model, and file each experiment report back into its own wiki at `training/experiments/`. The key exposes that capability; it never starts or authorizes a run by itself.
