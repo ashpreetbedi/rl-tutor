@@ -1,13 +1,15 @@
 # RL Tutor: an agent that helps me post-train my own models
 
-RL Tutor is an agent that teaches me how to post-train my own models with the [Tinker](https://tinker-docs.thinkingmachines.ai/) API. Building datasets, running fine-tunes, recording what we learn. My end goal is to fine-tune [Inkling](https://thinkingmachines.ai/news/introducing-inkling/).
+RL Tutor is an agent that helps me learn and post-train my own models with the [Tinker](https://tinker-docs.thinkingmachines.ai/) API. I don't want a chatbot that knows LoRA. I want an agent that helps me study the field, build datasets, run experiments, and record what we learn.
+
+My end goal is to fine-tune [Inkling](https://thinkingmachines.ai/news/introducing-inkling/), but I'm starting with the lower-cost Qwen MoE as a practical first step.
 
 RL Tutor operates in two modes:
 
-1. **Study mode.** The tutor maintains a markdown wiki inspired by [Andrej Karpathy's LLM knowledge bases](https://x.com/karpathy/status/2039805659525644595). It answers from the wiki first and can search or fetch the live web with Parallel when a question needs fresh sources. I can also drop a link and ask it to digest and save the information.
+1. **Study mode.** The tutor maintains a Markdown wiki inspired by [Andrej Karpathy's LLM knowledge bases](https://x.com/karpathy/status/2039805659525644595). It answers from the wiki first and can search or fetch the live web with Parallel when a question needs fresh sources. I can also drop a link and ask it to digest and save the information.
 2. **Build mode.** Set `TINKER_API_KEY` and the tutor can write training datasets, run LoRA fine-tunes on Tinker, compare tuned checkpoints against the base model, and file each experiment report back into its own wiki at `training/experiments/`. The key exposes that capability; it never starts or authorizes a run by itself.
 
-`rl-tutor` embeds itself in my coding agents (via MCP), meaning when I'm in claude code, I can say:
+RL Tutor plugs into Claude Code and Codex through MCP, meaning I can say:
 
 - ask rl-tutor to add https://thinkingmachines.ai/news/introducing-inkling/ to the wiki
 - ask rl-tutor to plan our first fine-tune: dataset, base model, hyperparameters
@@ -15,45 +17,75 @@ RL Tutor operates in two modes:
 
 Built with [Agno](https://github.com/agno-agi/agno). More from me at [ashpreetbedi.com](https://www.ashpreetbedi.com).
 
+## Current status
+
+RL Tutor is a work in progress. I've tested the study loop and completed two small, paid Tinker runs. The first run trained but exposed a sampling bug; the second completed end to end and produced clean outputs.
+
+That proves the training, checkpoint, comparison, and reporting pipeline can run. It does **not** prove the fine-tuned model learned the behavior or is usable yet. Read the [article](https://www.ashpreetbedi.com/rl-tutor) for the full story.
+
 ## Get started
 
-Clone the repo -> Setup env + credentials -> Run app
+### Using a coding agent
+
+Copy this prompt into Codex, Claude Code, or Cursor:
+
+```text
+Help me set up RL Tutor.
+
+Clone https://github.com/ashpreetbedi/rl-tutor into a folder called rl-tutor,
+cd in, read AGENTS.md, and teach me how to train my first model.
+```
+
+The setup installs and verifies RL Tutor, optionally seeds its wiki, and asks the tutor to explain the first training workflow. It does **not** create a training dataset, experiment report, checkpoint, or fine-tune. Training requires a later, separate request that explicitly asks RL Tutor to run it now.
+
+### Manually
+
+Use macOS, Linux, or WSL with Git, curl, and [uv](https://docs.astral.sh/uv/getting-started/installation/) installed.
 
 ```bash
 # Clone and cd
 git clone https://github.com/ashpreetbedi/rl-tutor && cd rl-tutor
 
-# Setup env
-uv venv --python 3.12 .venv && source .venv/bin/activate && uv sync --locked -q
-
+# Preserve any existing environment file, then install the locked environment
 test -f .env || cp example.env .env
-# Export the following keys or set in your .env
-# Get a key at https://platform.openai.com/api-keys
-export OPENAI_API_KEY="sk-..."
-# Optional: exposes training tools, but never starts or authorizes a fine-tune.
-# Get a key at https://tinker.thinkingmachines.ai/keys
-export TINKER_API_KEY="..."
-# Optional: raises the authenticated rate limits for Parallel web research.
-# Search and wiki ingestion also work anonymously without it.
-export PARALLEL_API_KEY="..."
+chmod 600 .env
+uv sync --python 3.12 --locked
+uv run python --version
 
-# Run RL Tutor on AgentOS
-python app.py
+# Verify the checkout before starting the service
+uv run python -m unittest discover -s tests -t . -v
 ```
 
-Your RL Tutor is live at `localhost:7777`. Access it using:
+Open `.env` locally and set the keys you want. Never paste secrets into chat or commit `.env`.
+
+- `OPENAI_API_KEY` is required to run the tutor. [OpenAI API usage](https://platform.openai.com/api-keys) is billed separately.
+- `TINKER_API_KEY` is optional during study. It exposes training tools, but never starts or authorizes a fine-tune. [Tinker](https://tinker.thinkingmachines.ai/keys) is a separate paid service.
+- `PARALLEL_API_KEY` is optional. Web research and wiki ingestion work anonymously; a key raises the authenticated rate ceiling.
+
+Start RL Tutor in a terminal and leave that terminal open:
+
+```bash
+uv run python app.py
+```
+
+In another terminal, verify the service before using it:
+
+```bash
+curl --fail --silent --show-error http://localhost:7777/docs >/dev/null
+curl --fail --silent --show-error http://localhost:7777/agents
+```
+
+The second response should identify `rl-tutor`. You can then access it using:
 
 - **Chat UI.** Open [os.agno.com](https://os.agno.com), connect to `http://localhost:7777`, and chat with the tutor, browse its sessions, memory, and runs.
 - **REST API** at [localhost:7777/docs](http://localhost:7777/docs), because it's FastAPI.
-- **MCP server** at `/mcp` — add it to Claude Code and the tutor becomes available in your coding agent:
+- **MCP server** at `http://localhost:7777/mcp` — connect only the coding client you are currently using.
 
-```bash
-claude mcp add --transport http rl-tutor http://localhost:7777/mcp
-```
+This development server has no authentication. Keep it local and never expose port `7777` publicly. Stop it with Ctrl-C; restart it with `uv run python app.py`. Restart after changing any value in `.env`.
 
 ## Add RL Tutor to your coding agents
 
-Open another terminal, and run
+In another terminal, connect your coding agent to RL Tutor. Run:
 
 ```bash
 uvx agno connect --url http://localhost:7777 --server-name rl-tutor
@@ -70,7 +102,7 @@ Then restart/open claude code (or whichever coding agent you use)
 
 ## Try it
 
-We'll talk to the tutor through our coding agent (I use Claude Code), because that's what we'll use to do most of our post-training. Register the MCP server and restart Claude Code.
+We'll talk to the tutor through our coding agent, because that's where we'll do most of our post-training. Register the MCP server and restart the client you selected.
 
 Confirm the connection:
 
@@ -182,8 +214,9 @@ The Slack interface is defined in `tutor/slack.py` and wired into
 `app.py`. Follow Agno's
 [Slack setup guide](https://docs.agno.com/agent-os/interfaces/slack/setup):
 
-1. Give Slack a public HTTPS URL for this app. For local development, the
-   guide uses ngrok with port `7777`.
+1. Deploy RL Tutor behind authenticated, production-ready HTTPS ingress. Slack
+   requires a public HTTPS URL, but the local development server has no
+   authentication and must not be exposed directly or tunneled as-is.
 2. Create the Slack app using the manifest linked in the guide, replacing
    `https://YOUR-URL` with your public URL.
 3. Install the app to your workspace and put its Bot User OAuth Token and
@@ -194,7 +227,7 @@ The Slack interface is defined in `tutor/slack.py` and wired into
    SLACK_SIGNING_SECRET=...
    ```
 
-4. Restart RL Tutor with `python app.py`. Slack is enabled only when both
+4. Restart RL Tutor with `uv run python app.py`. Slack is enabled only when both
    values are present at startup.
 5. Direct-message RL Tutor, or test it in a channel:
 
@@ -203,7 +236,7 @@ The Slack interface is defined in `tutor/slack.py` and wired into
    @RL Tutor what should we learn next about post-training?
    ```
 
-Note: I don't recommend exposing port `7777` to the public internet. Feel free to message me on [X](https://x.com/ashpreetbedi) about how to get this into production with strong auth.
+Never expose the unauthenticated local port `7777` to the public internet. Feel free to message me on [X](https://x.com/ashpreetbedi) about getting this into production with strong auth.
 
 ## Make the wiki a real artifact
 
@@ -251,13 +284,13 @@ Then add the rl-tutor to that platform, just tell your coding agent to port this
 
 ## Development checks
 
-After running `uv sync --locked`, use these commands to check the project:
+After running `uv sync --python 3.12 --locked`, use these commands to check the project:
 
 ```bash
+uv run python -m unittest discover -s tests -t . -v
 uv run --with ruff ruff check .
 uv run --with ruff ruff format --check .
 uv run --with ty ty check --python .venv
-uv run --with pytest pytest
 ```
 
 ---
