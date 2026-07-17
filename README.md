@@ -25,63 +25,45 @@ That proves the training, checkpoint, comparison, and reporting pipeline can run
 
 ## Get started
 
-### Using a coding agent
+> Prerequisites: [uv](https://docs.astral.sh/uv/getting-started/installation/) installed.
 
-Copy this prompt into Codex, Claude Code, or Cursor:
-
-```text
-Help me set up RL Tutor.
-
-Clone https://github.com/ashpreetbedi/rl-tutor into a folder called rl-tutor,
-cd in, read AGENTS.md, and teach me how to train my first model.
-```
-
-The setup installs and verifies RL Tutor, optionally seeds its wiki, and asks the tutor to explain the first training workflow. It does **not** create a training dataset, experiment report, checkpoint, or fine-tune. Training requires a later, separate request that explicitly asks RL Tutor to run it now.
-
-### Manually
-
-Use macOS, Linux, or WSL with Git, curl, and [uv](https://docs.astral.sh/uv/getting-started/installation/) installed.
+Setup the project:
 
 ```bash
 # Clone and cd
 git clone https://github.com/ashpreetbedi/rl-tutor && cd rl-tutor
 
-# Preserve any existing environment file, then install the locked environment
-test -f .env || cp example.env .env
-chmod 600 .env
-uv sync --python 3.12 --locked
-uv run python --version
+# Setup virtual environment and install dependencies
+uv venv --python 3.12 .venv && source .venv/bin/activate && uv sync --locked -q
 
-# Verify the checkout before starting the service
-uv run python -m unittest discover -s tests -t . -v
+# Setup credentials
+cp example.env .env
+# Export the following keys or set in your .env
+# Get a key at https://platform.openai.com/api-keys
+export OPENAI_API_KEY="sk-..."
+# Optional: exposes training tools, but never starts or authorizes a fine-tune.
+# Get a key at https://tinker.thinkingmachines.ai/keys
+export TINKER_API_KEY="..."
+# Optional: raises the authenticated rate limits for Parallel web research.
+# Search and wiki ingestion also work anonymously without it.
+export PARALLEL_API_KEY="..."
 ```
-
-Open `.env` locally and set the keys you want. Never paste secrets into chat or commit `.env`.
-
-- `OPENAI_API_KEY` is required to run the tutor. [OpenAI API usage](https://platform.openai.com/api-keys) is billed separately.
-- `TINKER_API_KEY` is optional during study. It exposes training tools, but never starts or authorizes a fine-tune. [Tinker](https://tinker.thinkingmachines.ai/keys) is a separate paid service.
-- `PARALLEL_API_KEY` is optional. Web research and wiki ingestion work anonymously; a key raises the authenticated rate ceiling.
 
 Start RL Tutor in a terminal and leave that terminal open:
 
 ```bash
-uv run python app.py
+python app.py
 ```
 
-In another terminal, verify the service before using it:
-
-```bash
-curl --fail --silent --show-error http://localhost:7777/docs >/dev/null
-curl --fail --silent --show-error http://localhost:7777/agents
-```
-
-The second response should identify `rl-tutor`. You can then access it using:
+Your RL Tutor is live at `localhost:7777`. Access it using:
 
 - **Chat UI.** Open [os.agno.com](https://os.agno.com), connect to `http://localhost:7777`, and chat with the tutor, browse its sessions, memory, and runs.
 - **REST API** at [localhost:7777/docs](http://localhost:7777/docs), because it's FastAPI.
-- **MCP server** at `http://localhost:7777/mcp` — connect only the coding client you are currently using.
+- **MCP server** at `/mcp` — add it to Claude Code and the tutor becomes available in your coding agent:
 
-This development server has no authentication. Keep it local and never expose port `7777` publicly. Stop it with Ctrl-C; restart it with `uv run python app.py`. Restart after changing any value in `.env`.
+```bash
+claude mcp add --transport http rl-tutor http://localhost:7777/mcp
+```
 
 ## Add RL Tutor to your coding agents
 
